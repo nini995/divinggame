@@ -13,7 +13,7 @@ let bgLoaded = false;
 bgImage.onload = () => { bgLoaded = true; };
 
 // Randomize background selection
-const bgOptions = [STATIC_PREFIX + 'assets/BGPINGPU.png', STATIC_PREFIX + 'assets/BGPINGPU1.png', STATIC_PREFIX + 'assets/BGPINGPU2.png'];
+const bgOptions = [STATIC_PREFIX + 'assets/BGPINGPU.webp', STATIC_PREFIX + 'assets/BGPINGPU1.webp', STATIC_PREFIX + 'assets/BGPINGPU2.webp'];
 const selectedBg = bgOptions[Math.floor(Math.random() * bgOptions.length)];
 bgImage.src = selectedBg;
 
