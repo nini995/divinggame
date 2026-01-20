@@ -1,0 +1,119 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深海探险 - 序章</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #000;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'ZCOOL KuaiLe', cursive;
+        }
+
+        #story-container {
+            max-width: 800px;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .story-text {
+            font-size: 32px;
+            line-height: 1.6;
+            margin-bottom: 40px;
+            text-shadow: 0 4px 10px rgba(52, 152, 219, 0.5);
+        }
+
+        .next-btn {
+            background: rgba(52, 152, 219, 0.2);
+            color: #3498db;
+            border: 2px solid #3498db;
+            padding: 15px 40px;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: inherit;
+            border-radius: 30px;
+        }
+
+        .next-btn:hover {
+            background: #3498db;
+            color: #fff;
+            box-shadow: 0 0 20px #3498db;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="story-container">
+        <div id="text-box" class="story-text"></div>
+        <button id="action-btn" class="next-btn" onclick="nextStory()">继续</button>
+    </div>
+
+    <script src="{% static 'game/js/utils.js' %}"></script>
+    <script>
+        const storyLines = [
+            "阳光正好，海风微咸...",
+            "你是一个名为'牛靖'的退休潜水员。",
+            "在某个悠闲的午后，你接到了老朋友牛勇的电话。",
+            "他说发现了一片神秘的海域——'蓝洞'。",
+            "那里地形复杂，鱼类繁多，甚至还藏着古代文明的遗迹。",
+            "最重要的是...那里遍地黄金。",
+            "为了偿还债务，你决定重操旧业。",
+            "拿起你的鱼叉，开始第一次潜水吧！"
+        ];
+
+        let currentIndex = 0;
+        const textBox = document.getElementById('text-box');
+        const btn = document.getElementById('action-btn');
+
+        function updateText() {
+            textBox.style.animation = 'none';
+            textBox.offsetHeight; /* trigger reflow */
+            textBox.style.animation = 'fadeIn 1s forwards';
+            textBox.innerText = storyLines[currentIndex];
+
+            if (currentIndex === storyLines.length - 1) {
+                btn.innerText = "开始潜水";
+            }
+        }
+
+        async function nextStory() {
+            if (currentIndex < storyLines.length - 1) {
+                currentIndex++;
+                updateText();
+            } else {
+                // Intro finished, go to tutorial immediately
+                gameState.hasSeenIntro = true;
+                await saveGame();
+                window.location.href = "{% url 'tutorial' %}";
+            }
+        }
+
+        // Start
+        updateText();
+    </script>
+</body>
+
+</html>

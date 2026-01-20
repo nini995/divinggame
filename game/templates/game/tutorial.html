@@ -1,0 +1,141 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>新手指导 - 第一次潜水</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.05);
+                opacity: 0.9;
+            }
+        }
+
+        #oxygen-bar-container {
+            transition: all 0.5s ease;
+        }
+
+        .oxygen-highlight {
+            box-shadow: 0 0 30px #3498db, 0 0 10px #3498db !important;
+            transform: scale(1.1);
+            border-color: #f1c40f !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="diving-canvas"></canvas>
+
+        <div id="ui-layer">
+            <!-- Top Left Depth -->
+            <div id="depth-container"
+                style="position: fixed; top: 20px; left: 20px; color: white; font-size: 24px; font-weight: bold; text-shadow: 2px 2px 0 #000;">
+                深度: <span id="depth-display">0</span>m
+            </div>
+
+            <!-- Tutorial Message (Center Top) -->
+            <div id="tutorial-msg"
+                style="position: fixed; top: 80px; left: 50%; transform: translateX(-50%); color: #f1c40f; font-size: 28px; font-weight: bold; text-shadow: 0 2px 4px rgba(0,0,0,0.8); background: rgba(0,0,0,0.7); padding: 15px 40px; border-radius: 50px; border: 3px solid #f1c40f; z-index: 200;">
+                努力适应潜水环境吧！
+            </div>
+
+            <!-- Bottom HUD Container -->
+            <div id="bottom-hud-container"
+                style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; z-index: 100;">
+
+                <!-- Return Prompt -->
+                <div id="return-prompt"
+                    style="display: none; color: white; font-weight: bold; background: rgba(46, 204, 113, 0.9); padding: 15px 30px; border-radius: 10px; border: 3px solid white; margin-bottom: 20px; font-size: 24px; animation: pulse 1s infinite;">
+                    ⚓ 按空格键返回港口 ⚓
+                </div>
+
+                <!-- Backpack Display -->
+                <div id="backpack-display"
+                    style="color: white; font-weight: bold; background: rgba(0,0,0,0.6); padding: 8px 20px; border-radius: 20px; border: 2px solid white; margin-bottom: 20px; font-size: 18px;">
+                    🎒 0 / 4
+                </div>
+
+                <!-- Oxygen Bar -->
+                <div id="oxygen-bar-container"
+                    style="position: relative; width: 400px; height: 30px; background: rgba(0, 0, 0, 0.5); border: 2px solid white; border-radius: 15px; overflow: hidden;">
+                    <div id="oxygen-bar" style="width: 100%; height: 100%; background: #3498db;"></div>
+                    <div id="oxygen-text"
+                        style="position: absolute; top: 0; width: 100%; text-align: center; color: white; font-size: 14px; text-shadow: 1px 1px 2px black; font-weight: bold; line-height: 30px;">
+                        100 / 100
+                    </div>
+                </div>
+            </div>
+
+            <div id="start-tutorial-modal"
+                style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); pointer-events: auto;">
+                <div
+                    style="background: #1e293b; border: 3px solid #3498db; border-radius: 24px; padding: 40px; width: 90%; max-width: 500px; text-align: center; color: white; box-shadow: 0 0 50px rgba(52, 152, 219, 0.3);">
+                    <div style="font-size: 60px; margin-bottom: 20px;">🤿</div>
+                    <h2 style="font-size: 32px; margin-bottom: 20px; color: #3498db;">潜水核心：氧气瓶</h2>
+                    <p style="font-size: 18px; line-height: 1.6; margin-bottom: 30px; text-align: left;">
+                        欢迎来到蓝洞！在深海探险中，最重要的就是你的<b>氧气量</b>：<br><br>
+                        1. <b>持续消耗</b>：只要身处水下，氧气就会不断减少。<br>
+                        2. <b>加速惩罚</b>：使用 Shift 加速会剧烈消耗氧气。<br>
+                        3. <b>安全撤离</b>：在氧气耗尽前，必须回到水面船只处返回。<br>
+                        4. <b>生命补给</b>：在船只附近停留可以快速恢复氧气。
+                    </p>
+                    <button onclick="startTutorialFromModal()"
+                        style="width: 100%; padding: 15px; background: #3498db; color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 20px; font-family: 'ZCOOL KuaiLe', cursive;">明白了，开始潜水！</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>const STATIC_PREFIX = "{% static 'game/' %}";</script>
+    <script src="{% static 'game/js/utils.js' %}"></script>
+    <script src="{% static 'game/js/tutorial.js' %}"></script>
+</body>
+
+</html>

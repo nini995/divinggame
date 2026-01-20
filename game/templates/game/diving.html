@@ -1,0 +1,180 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>深海潜水</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'ZCOOL KuaiLe', cursive;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            /* CRITICAL: Don't stretch! Keep native resolution */
+            max-width: 100%;
+            max-height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .interactive-btn,
+        #game-over-modal button {
+            pointer-events: auto;
+            font-family: 'ZCOOL KuaiLe', cursive;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+        }
+
+        .interactive-btn:hover {
+            transform: scale(1.1);
+            filter: brightness(1.2);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 rgba(231, 76, 60, 0);
+            }
+
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 0 20px rgba(231, 76, 60, 0.5);
+            }
+        }
+
+        @keyframes modal-in {
+            from {
+                opacity: 0;
+                transform: scale(0.8) translateY(20px);
+                backdrop-filter: blur(0px);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+                backdrop-filter: blur(10px);
+            }
+        }
+    </style>
+    <script>
+        const STATIC_PREFIX = "{% static 'game/' %}";
+        const HUB_URL = "{% url 'index' %}";
+    </script>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="diving-canvas"></canvas>
+
+        <div id="ui-layer">
+            <!-- Top Left Depth Only -->
+            <div id="depth-container"
+                style="position: fixed; top: 20px; left: 20px; color: white; font-size: 24px; font-weight: bold; text-shadow: 2px 2px 0 #000;">
+                深度: <span id="depth-display">0</span>m
+            </div>
+
+            <!-- Bottom HUD Container -->
+            <div id="bottom-hud-container"
+                style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; z-index: 100;">
+
+                <!-- Return Prompt (Hidden by default) -->
+                <div id="return-prompt"
+                    style="display: none; color: white; font-weight: bold; background: rgba(46, 204, 113, 0.9); padding: 15px 30px; border-radius: 10px; border: 3px solid white; margin-bottom: 20px; font-size: 24px; animation: pulse 1s infinite;">
+                    ⚓ 按空格键返回港口 ⚓
+                </div>
+
+                <!-- Backpack Display - Increased Margin -->
+                <div id="backpack-display"
+                    style="color: white; font-weight: bold; background: rgba(0,0,0,0.6); padding: 8px 20px; border-radius: 20px; border: 2px solid white; margin-bottom: 20px; font-size: 18px;">
+                    🎒 0 / 4
+                </div>
+
+                <!-- Oxygen Bar -->
+                <div id="oxygen-bar-container"
+                    style="position: relative; width: 400px; height: 30px; background: rgba(0, 0, 0, 0.5); border: 2px solid white; border-radius: 15px; overflow: hidden;">
+                    <div id="oxygen-bar" style="width: 100%;"></div>
+                    <div id="oxygen-text"
+                        style="position: absolute; top: 0; width: 100%; text-align: center; color: white; font-size: 14px; text-shadow: 1px 1px 2px black; font-weight: bold; line-height: 30px;">
+                        100 / 100
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Over Modal -->
+            <div id="game-over-modal"
+                style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; flex-direction: column; align-items: center; justify-content: center; color: white; pointer-events: auto; animation: modal-in 0.5s forwards;">
+
+                <div
+                    style="background: rgba(30, 41, 59, 0.9); border: 4px solid #e74c3c; border-radius: 30px; padding: 50px; text-align: center; box-shadow: 0 0 50px rgba(231, 76, 60, 0.4); max-width: 500px; width: 90%;">
+                    <div style="font-size: 80px; margin-bottom: 10px;">📉</div>
+                    <h1
+                        style="color: #e74c3c; font-size: 54px; margin: 0 0 15px 0; text-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+                        任务失败</h1>
+                    <p style="font-size: 22px; opacity: 0.9; margin-bottom: 30px; line-height: 1.6;">
+                        氧气已经耗尽，你在深海中失去了意识...<br>幸好搜救队及时赶到。</p>
+
+                    <div
+                        style="background: rgba(0, 0, 0, 0.4); padding: 25px; border-radius: 20px; text-align: center; margin-bottom: 35px; border: 1px solid rgba(255,255,255,0.1);">
+                        <p style="margin: 10px 0; font-size: 20px;">丢失物品: <span
+                                style="color: #e74c3c; font-weight: bold;">[ 所有本次渔获 ]</span></p>
+                    </div>
+
+                    <button class="interactive-btn"
+                        style="background: linear-gradient(135deg, #e74c3c, #c0392b); border: none; color: white; padding: 15px 50px; border-radius: 50px; font-size: 26px; font-weight: bold; box-shadow: 0 10px 20px rgba(231, 76, 60, 0.3); animation: pulse 2s infinite;"
+                        onclick="window.location.href=HUB_URL">
+                        确认损失并回港
+                    </button>
+
+                    <p style="margin-top: 25px; opacity: 0.5; font-size: 16px;">下次请务必留意氧气瓶残余量！</p>
+                </div>
+            </div>
+
+
+            <div id="message-area"
+                style="position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); font-size:48px; color:#2ecc71; display:none; text-shadow:0 0 20px rgba(46, 204, 113, 0.6); background: rgba(0,0,0,0.8); padding: 30px 60px; border-radius: 50px; border: 3px solid #2ecc71; font-weight: bold; z-index: 10000; animation: pulse 1s infinite; text-align: center; backdrop-filter: blur(10px);">
+                成功上岸!
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'game/js/utils.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio-control.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/diving.js' %}?v={% now 'U' %}"></script>
+</body>
+
+
+</html>

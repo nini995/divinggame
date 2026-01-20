@@ -1,0 +1,352 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>海滨小店 - 补给与贸易</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            background: #1a1a1a;
+        }
+
+        /* Wooden Texture Background */
+        .shop-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: #3d2b1f;
+            background-image:
+                linear-gradient(90deg, transparent 50%, rgba(255, 255, 255, .05) 50%),
+                linear-gradient(rgba(255, 255, 255, .02) 50%, transparent 50%);
+            background-size: 50px 50px;
+            box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.8);
+        }
+
+        #ui-layer {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .shop-header {
+            padding-top: 100px;
+            padding-bottom: 20px;
+            text-align: center;
+        }
+
+        .shop-title {
+            font-size: 56px;
+            color: #f1c40f;
+            text-shadow: 3px 3px 0 #2c3e50, 0 0 20px rgba(241, 196, 15, 0.3);
+            margin: 0;
+            letter-spacing: 4px;
+        }
+
+        /* HUD Styling matching Home */
+        .shop-hud {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 40px;
+            font-size: 28px;
+            color: white;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 12px 50px;
+            border-radius: 50px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            align-items: center;
+        }
+
+        .exit-btn {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(231, 76, 60, 0.8);
+            border: 2px solid white;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-family: 'ZCOOL KuaiLe', cursive;
+            font-size: 18px;
+            z-index: 100;
+            transition: all 0.2s;
+            pointer-events: auto;
+        }
+
+        .exit-btn:hover {
+            transform: scale(1.1);
+            background: #e74c3c;
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
+        }
+
+        /* Scrollable container for the grid */
+        .shop-content-wrapper {
+            height: calc(100% - 180px);
+            overflow-y: auto;
+            padding: 0 60px 60px 60px;
+            scrollbar-width: thin;
+            scrollbar-color: #f1c40f transparent;
+            pointer-events: auto;
+        }
+
+        .shop-content-wrapper::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .shop-content-wrapper::-webkit-scrollbar-thumb {
+            background: #f1c40f;
+            border-radius: 4px;
+        }
+
+        .shop-section-title {
+            grid-column: span 3;
+            margin: 40px 0 20px 0;
+            padding: 15px 25px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            border-left: 8px solid #f1c40f;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 24px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .shop-section-title span {
+            font-size: 32px;
+        }
+
+        .shop-item {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 220px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .shop-item:hover {
+            transform: translateY(-10px);
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #f1c40f;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .shop-item h3 {
+            font-size: 28px;
+            color: white;
+            margin: 0 0 10px 0;
+        }
+
+        .shop-item p {
+            font-size: 22px;
+            color: #2ecc71;
+            margin: 5px 0;
+            font-weight: bold;
+        }
+
+        .item-desc {
+            font-size: 14px;
+            color: #bdc3c7;
+            margin: 10px 0;
+            min-height: 40px;
+        }
+
+        .shop-item .interactive-btn {
+            margin-top: 15px;
+            width: 100%;
+            padding: 10px;
+            font-size: 20px;
+            border-radius: 15px;
+        }
+
+        /* Modal Enhancements */
+        #shop-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(8px);
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: rgba(26, 26, 26, 0.95);
+            padding: 50px 80px;
+            border-radius: 30px;
+            border: 4px solid #f1c40f;
+            text-align: center;
+            color: white;
+            box-shadow: 0 0 50px rgba(241, 196, 15, 0.3);
+            animation: modalScale 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes modalScale {
+            from {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-icon {
+            font-size: 80px;
+            margin-bottom: 25px;
+        }
+
+        .modal-msg {
+            font-size: 32px;
+            margin-bottom: 35px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <div class="shop-bg"></div>
+
+        <div id="ui-layer">
+            <div class="shop-hud">
+                <span>💰 <span id="money-display">0</span></span>
+            </div>
+
+            <a href="{% url 'index' %}" class="exit-btn"
+                style="text-decoration: none; display: block; text-align: center;">离开商店</a>
+
+            <!-- Custom Notification Modal -->
+            <div id="shop-modal">
+                <div class="modal-content">
+                    <div id="modal-icon" class="modal-icon">✅</div>
+                    <div id="modal-msg" class="modal-msg">提示信息</div>
+                    <button class="interactive-btn" onclick="closeModal();"
+                        style="min-width: 150px; background: #f1c40f; color: #000;">确定</button>
+                </div>
+            </div>
+
+            <div class="shop-header">
+                <h1 class="shop-title">📦 海滨贸易小店 🛒</h1>
+            </div>
+
+            <div class="shop-content-wrapper">
+                <div class="shop-grid">
+                    <!-- 1. SELLING SECTION -->
+                    <div class="shop-section-title">
+                        <span>🏷️</span>
+                        <h2>我的库存与出售</h2>
+                    </div>
+                    <div id="inventory-list" style="display: contents;"></div>
+
+                    <!-- 2. FARMING SEEDS -->
+                    <div class="shop-section-title">
+                        <span>🌱</span>
+                        <h2>种子商店 (农场补给)</h2>
+                    </div>
+                    <div class="shop-item">
+                        <h3>萝卜种子</h3>
+                        <p>$10</p>
+                        <div class="item-desc">基础种子，经济实惠</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('萝卜种子', 10, event);">购买</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>西红柿种子</h3>
+                        <p>$50</p>
+                        <div class="item-desc">中级种子，稳健的投资</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('西红柿种子', 50, event);">购买</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>神奇南瓜种子</h3>
+                        <p>$200</p>
+                        <div class="item-desc">高级种子，回馈优厚</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('神奇南瓜种子', 200, event);">购买</button>
+                    </div>
+
+                    <!-- 3. FISHING BAITS -->
+                    <div class="shop-section-title">
+                        <span>🎣</span>
+                        <h2>饵料商店 (钓鱼补给)</h2>
+                    </div>
+                    <div class="shop-item">
+                        <h3>普通蚯蚓</h3>
+                        <p>$200</p>
+                        <div class="item-desc">基础饵料，可能钓到杂物</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('普通蚯蚓', 200, event);">购买</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>鲜活小虾</h3>
+                        <p>$800</p>
+                        <div class="item-desc">优质饵料，吸引珍贵海产</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('鲜活小虾', 800, event);">购买</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>特制闪光饵</h3>
+                        <p>$2500</p>
+                        <div class="item-desc">顶级饵料，目标是海中至宝</div>
+                        <button class="interactive-btn" onclick="buyTradeItem('特制闪光饵', 2500, event);">购买</button>
+                    </div>
+
+                    <!-- 4. DIVING GEAR -->
+                    <div class="shop-section-title">
+                        <span>🤿</span>
+                        <h2>潜水装备升级</h2>
+                    </div>
+                    <div class="shop-item">
+                        <h3>氧气瓶升级</h3>
+                        <p>$1000</p>
+                        <div class="item-desc">提升潜水时的最大氧气量</div>
+                        <button class="interactive-btn" onclick="buyItem('oxygen', event);">升级</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>鱼叉伤害</h3>
+                        <p>$5000</p>
+                        <div class="item-desc">提升威力，是捕获深海鱼类的必要条件</div>
+                        <button class="interactive-btn" onclick="buyItem('harpoon', event);">升级</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>强力捕鱼枪</h3>
+                        <p>$20000</p>
+                        <div class="item-desc">专业级捕鱼装备，可捕获任何深度的生物</div>
+                        <button class="interactive-btn" onclick="buyItem('gun', event);">购买</button>
+                    </div>
+                    <div class="shop-item">
+                        <h3>扩充背包</h3>
+                        <p>$5000</p>
+                        <div class="item-desc">增加 2 个潜水时的探险格子</div>
+                        <button class="interactive-btn" onclick="buyItem('backpack', event);">扩充</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="{% static 'game/js/utils.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio-control.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/shop.js' %}?v={% now 'U' %}"></script>
+</body>
+
+</html>

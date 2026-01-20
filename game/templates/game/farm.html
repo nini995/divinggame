@@ -1,0 +1,476 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>海滨农场 - 梦幻岛屿</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Outfit:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --grass-color: #7db131;
+            --soil-deep: #4e342e;
+            --soil-top: #6d4c41;
+            --accent-gold: #f1c40f;
+            --ui-glass: rgba(15, 23, 42, 0.85);
+            --panel-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+        }
+
+        body {
+            font-family: 'Outfit', 'ZCOOL KuaiLe', sans-serif;
+            background: #1a2a6c;
+            /* Deep ocean vibe */
+            overflow: hidden;
+            margin: 0;
+            display: flex;
+            user-select: none;
+            color: white;
+        }
+
+        #farm-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        .ambient-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0, 0, 0, 0.3) 100%);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Top HUD */
+        .farm-hud {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: var(--ui-glass);
+            padding: 12px 30px;
+            border-radius: 20px;
+            color: white;
+            font-size: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            box-shadow: var(--panel-shadow);
+            pointer-events: auto;
+        }
+
+        .exit-btn {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(231, 76, 60, 0.9);
+            color: white;
+            border: none;
+            padding: 14px 35px;
+            border-radius: 18px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            pointer-events: auto;
+            text-decoration: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 8px 20px rgba(231, 76, 60, 0.3);
+        }
+
+        .exit-btn:hover {
+            transform: translateY(-4px) scale(1.05);
+            background: #e74c3c;
+            box-shadow: 0 12px 30px rgba(231, 76, 60, 0.5);
+        }
+
+        /* SEED SIDEBAR */
+        .sidebar-left {
+            position: absolute;
+            left: 20px;
+            /* 改小了距离边缘的距离 */
+            top: 110px;
+            width: 210px;
+            /* 改小了宽度 (原 270px) */
+            background: var(--ui-glass);
+            border-radius: 28px;
+            padding: 20px;
+            /* 改小了内距 (原 30px) */
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            /* 改小了间距 (原 20px) */
+            pointer-events: auto;
+            backdrop-filter: blur(25px);
+            box-shadow: var(--panel-shadow);
+        }
+
+        .sidebar-title {
+            color: var(--accent-gold);
+            text-align: center;
+            font-size: 21px;
+            /* 改小了标题 (原 26px) */
+            font-weight: 800;
+            letter-spacing: 2px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #seed-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .seed-option {
+            background: rgba(255, 255, 255, 0.04);
+            padding: 10px 15px;
+            /* 缩小内边距 */
+            border-radius: 20px;
+            cursor: grab;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            /* 缩小间距 */
+        }
+
+        .seed-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(10px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .seed-option.active {
+            background: rgba(241, 196, 15, 0.15);
+            border-color: var(--accent-gold);
+            box-shadow: 0 0 25px rgba(241, 196, 15, 0.25);
+        }
+
+        .seed-icon {
+            font-size: 32px;
+            /* 缩小图标 */
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+        }
+
+        .seed-name {
+            font-size: 16px;
+            /* 缩小名字 */
+            font-weight: 600;
+        }
+
+        .seed-count {
+            font-size: 13px;
+            /* 缩小数量 */
+            color: var(--accent-gold);
+            font-weight: 900;
+        }
+
+        /* ISOMETRIC FARM WORLD */
+        .world-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            perspective: 2000px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .farm-island {
+            width: 750px;
+            height: 750px;
+            background: var(--grass-color);
+            transform: rotateX(60deg) rotateZ(-45deg);
+            transform-style: preserve-3d;
+            border-radius: 50px;
+            position: relative;
+            box-shadow:
+                -35px 35px 0 #5a8e22,
+                /* Chunk thickness */
+                -40px 40px 100px rgba(0, 0, 0, 0.6);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 25px;
+            padding: 45px;
+            background-image:
+                radial-gradient(rgba(255, 255, 255, 0.1) 2px, transparent 2px),
+                linear-gradient(45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%);
+            background-size: 30px 30px, 100px 100px;
+        }
+
+        .farm-slot {
+            background: var(--soil-deep);
+            border-radius: 20px;
+            position: relative;
+            transform-style: preserve-3d;
+            /* 必须加这个保证其内部元素（植物）也在 3D 空间 */
+            box-shadow:
+                inset 8px 8px 20px rgba(0, 0, 0, 0.5),
+                inset -4px -4px 10px rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .farm-slot::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: var(--soil-top);
+            border-radius: 16px;
+            transform: translateZ(12px);
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.3);
+            background-image: url('https://www.transparenttextures.com/patterns/dark-matter.png');
+            opacity: 0.9;
+        }
+
+        .farm-slot:hover {
+            transform: translateZ(10px);
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.2);
+        }
+
+        .farm-slot.drag-over {
+            box-shadow: 0 0 50px var(--accent-gold);
+            transform: translateZ(20px) scale(1.05);
+        }
+
+        /* PLANTING VISUALS (COUNTER-TRANSFORMED) */
+        .plant-wrapper {
+            position: absolute;
+            inset: 0;
+            transform: translateZ(10px);
+            /* 稍微抬高一点点 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 100;
+            transform-style: preserve-3d;
+            /* 维持 3D 空间 */
+        }
+
+        .plant-content {
+            /* 关键：绝对不能被其他 transform 覆盖，必须始终保持这两个旋转 */
+            transform: rotateZ(45deg) rotateX(-60deg);
+            transform-style: preserve-3d;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform-origin: bottom center;
+        }
+
+        .plant-scaler {
+            transform-style: preserve-3d;
+            transform-origin: bottom center;
+            /* 由 JS 修改 transform: scale(...) */
+        }
+
+        .plant-img {
+            font-size: 110px;
+            filter: drop-shadow(0 20px 10px rgba(0, 0, 0, 0.5));
+            /* 加强投影防止“扁”感 */
+            margin-top: -90px;
+            /* 向上调整使其根部在土里 */
+            user-select: none;
+        }
+
+        .slot-info {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 6px 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 800;
+            border: 1px solid var(--accent-gold);
+            margin-top: 10px;
+            white-space: nowrap;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        /* HINT AREA */
+        .hint-bar {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--ui-glass);
+            color: white;
+            padding: 16px 50px;
+            border-radius: 50px;
+            font-size: 20px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: var(--panel-shadow);
+        }
+
+        .ripe-pulse {
+            animation: ripeBounce 2s infinite cubic-bezier(0.45, 0, 0.55, 1);
+        }
+
+        @keyframes ripeBounce {
+
+            0%,
+            100% {
+                transform: scale(1) translateY(0);
+            }
+
+            50% {
+                transform: scale(1.2) translateY(-30px);
+            }
+        }
+
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            font-size: 90px;
+            display: none;
+            filter: drop-shadow(0 0 40px var(--accent-gold));
+            transform: translate(-50%, -50%);
+        }
+
+        #harvest-msg {
+            position: fixed;
+            pointer-events: none;
+            color: var(--accent-gold);
+            font-size: 48px;
+            font-weight: 900;
+            text-shadow: 0 5px 20px rgba(0, 0, 0, 0.8);
+            z-index: 10000;
+            animation: floatUp 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translate(-50%, 0);
+                opacity: 0;
+            }
+
+            20% {
+                transform: translate(-50%, -40px);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translate(-50%, -200px);
+                opacity: 0;
+            }
+        }
+
+        /* Ambient Butterflies */
+        .butterfly {
+            position: fixed;
+            font-size: 24px;
+            pointer-events: none;
+            z-index: 20;
+            animation: butterflyMove 12s infinite linear;
+            opacity: 0.8;
+            filter: drop-shadow(0 0 10px white);
+        }
+
+        @keyframes butterflyMove {
+            0% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+
+            25% {
+                transform: translate(150px, -80px) rotate(30deg);
+            }
+
+            50% {
+                transform: translate(300px, 0) rotate(0deg);
+            }
+
+            75% {
+                transform: translate(150px, 80px) rotate(-30deg);
+            }
+
+            100% {
+                transform: translate(0, 0) rotate(0deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="farm-canvas"></canvas>
+        <div class="ambient-overlay"></div>
+
+        <div id="ui-layer">
+            <div id="drag-ghost">🌱</div>
+
+            <!-- Top HUD -->
+            <div class="farm-hud">
+                <span style="font-size: 28px;">💰</span>
+                <span id="money-display"
+                    style="font-weight: 800; color: var(--accent-gold); letter-spacing: 1px;">0</span>
+            </div>
+
+            <a href="{% url 'index' %}" class="exit-btn">返回港口</a>
+
+            <!-- SEED BANK -->
+            <div class="sidebar-left">
+                <div class="sidebar-title">种子仓储</div>
+                <div id="seed-selector"></div>
+                <div style="font-size:13px; opacity:0.6; text-align:center; margin-top:15px; font-weight: bold;">
+                    🌾 拖拽种子到土壤中种植
+                </div>
+            </div>
+
+            <!-- HINT -->
+            <div class="hint-bar">
+                <span style="animation: bounce 1s infinite;">🌻</span>
+                <span>沐浴在温暖的海风中，静候收成...</span>
+                <span style="animation: bounce 1.2s infinite;">🌿</span>
+            </div>
+        </div>
+
+        <div class="world-container">
+            <div class="farm-island" id="farm-grid">
+                <!-- 9 Isometric Slots will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Butterflies -->
+    <div class="butterfly" style="top: 15%; left: 10%; animation-delay: 0s;">🦋</div>
+    <div class="butterfly" style="top: 40%; right: 15%; animation-delay: 3s;">🦋</div>
+    <div class="butterfly" style="bottom: 20%; left: 20%; animation-delay: 6s;">🦋</div>
+
+    <script src="{% static 'game/js/utils.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/farming.js' %}?v={% now 'U' %}"></script>
+</body>
+
+</html>

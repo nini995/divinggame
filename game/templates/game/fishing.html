@@ -1,0 +1,484 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>海面垂钓 - 宁静夏日</title>
+    <link rel="stylesheet" href="{% static 'game/css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Outfit:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #0f172a;
+            --accent-gold: #f1c40f;
+            --accent-red: #e74c3c;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --dark-glass: rgba(0, 0, 0, 0.5);
+            --panel-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            --text-glow: 0 0 10px rgba(241, 196, 15, 0.5);
+        }
+
+        body {
+            font-family: 'Outfit', 'ZCOOL KuaiLe', sans-serif;
+            background: var(--primary-blue);
+            overflow: hidden;
+            margin: 0;
+            color: white;
+            user-select: none;
+        }
+
+        #fishing-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* Ambient & Cinematic Overlays */
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(0, 0, 0, 0.5) 100%);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .scanlines {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+            z-index: 6;
+            opacity: 0.3;
+        }
+
+        /* --- UI LAYER --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #ui-layer>* {
+            pointer-events: auto;
+        }
+
+        /* Top HUD - Compact & Elegant */
+        .fishing-hud {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: var(--dark-glass);
+            padding: 8px 35px;
+            border-radius: 40px;
+            color: var(--accent-gold);
+            font-size: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            box-shadow: var(--panel-shadow);
+            z-index: 100;
+        }
+
+        .exit-btn {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(231, 76, 60, 0.85);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 10px 30px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(5px);
+            z-index: 100;
+        }
+
+        .exit-btn:hover {
+            transform: scale(1.05);
+            background: var(--accent-red);
+            box-shadow: 0 0 20px rgba(231, 76, 60, 0.5);
+        }
+
+        /* Bottom Equipment Tray (Formerly Hotbar) */
+        .equipment-tray {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 50;
+        }
+
+        .tray-label {
+            color: var(--accent-gold);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-shadow: var(--text-glow);
+            text-transform: uppercase;
+            padding-left: 5px;
+        }
+
+        #bait-selector {
+            display: flex;
+            gap: 15px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 15px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            box-shadow: var(--panel-shadow);
+        }
+
+        .bait-option {
+            width: 100px;
+            height: 110px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.02);
+            gap: 5px;
+        }
+
+        .bait-option.active {
+            background: radial-gradient(circle at center, rgba(52, 152, 219, 0.3), rgba(41, 128, 185, 0.1));
+            border-color: #3498db;
+            transform: translateY(-12px);
+            box-shadow: 0 15px 25px rgba(52, 152, 219, 0.2);
+        }
+
+        .bait-option:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .bait-icon {
+            font-size: 36px;
+            filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+        }
+
+        .bait-name {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .bait-count {
+            font-size: 12px;
+            color: var(--accent-gold);
+        }
+
+        /* Professional Action Area */
+        .action-hub {
+            position: absolute;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        #cast-btn {
+            font-size: 32px;
+            font-weight: 700;
+            padding: 18px 70px;
+            background: linear-gradient(135deg, #f1c40f, #e67e22);
+            color: #2c1e14;
+            border: 4px solid #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            font-family: inherit;
+            letter-spacing: 2px;
+        }
+
+        #cast-btn:hover {
+            transform: scale(1.05) translateY(-5px);
+            filter: brightness(1.1);
+            box-shadow: 0 20px 40px rgba(241, 196, 15, 0.4);
+        }
+
+        #cast-btn:active {
+            transform: scale(0.95);
+        }
+
+        .hint-capsule {
+            background: var(--dark-glass);
+            color: rgba(255, 255, 255, 0.7);
+            padding: 10px 35px;
+            border-radius: 30px;
+            font-size: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+            max-width: 450px;
+            line-height: 1.4;
+        }
+
+        /* Power Meter - Circular HUD vibe */
+        .power-bar-wrapper {
+            position: absolute;
+            bottom: 180px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 450px;
+            height: 14px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            display: none;
+            overflow: hidden;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+        }
+
+        #power-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #2ecc71, #f1c40f, #e74c3c);
+            transition: width 0.05s linear;
+        }
+
+        /* Visual Hooks & FX */
+        #fishing-msg {
+            position: fixed;
+            top: 25%;
+            left: 310px;
+            font-size: 80px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 20px var(--accent-red), 0 0 40px var(--accent-red);
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            letter-spacing: 8px;
+            animation: hookedPulse 1s infinite alternate;
+        }
+
+        @keyframes hookedPulse {
+            0% {
+                transform: scale(1);
+                filter: hue-rotate(0deg);
+            }
+
+            100% {
+                transform: scale(1.1);
+                filter: hue-rotate(15deg);
+            }
+        }
+
+        /* Decorative Boat Element */
+        .boat-rail-deco {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            height: 60%;
+            pointer-events: none;
+            z-index: 1;
+            filter: drop-shadow(-10px 0 30px rgba(0, 0, 0, 0.5));
+            opacity: 0.9;
+        }
+
+        /* Drift Bottle Modal Styles */
+        .letter-modal {
+            animation: letterSlide 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+        }
+
+        @keyframes letterSlide {
+            from {
+                transform: scale(0.6) rotate(-10deg);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1) rotate(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container" class="shake-container">
+        <canvas id="fishing-canvas"></canvas>
+        <div class="vignette"></div>
+        <div class="scanlines"></div>
+
+        <div id="fishing-msg">!! GOT !!</div>
+
+        <!-- REELING INTERFACE (Integrated Dashboard) -->
+        <div id="reeling-ui"
+            style="display: none; position: absolute; top: 120px; left: 50%; transform: translateX(-50%); width: 340px; z-index: 100; background: rgba(0,0,0,0.6); padding: 20px; border-radius: 24px; backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
+            <div
+                style="text-align: center; font-size: 14px; letter-spacing: 2px; color: var(--accent-gold); margin-bottom: 20px; font-weight: bold; text-transform: uppercase;">
+                正在搏斗 / REELING</div>
+
+            <div style="margin-bottom: 15px;">
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; opacity: 0.8;">
+                    <span>成功进度 / PROGRESS</span>
+                    <span id="progress-val">0%</span>
+                </div>
+                <div
+                    style="width: 100%; height: 16px; background: rgba(255,255,255,0.05); border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+                    <div id="progress-fill"
+                        style="width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); transition: width 0.1s; box-shadow: 0 0 10px rgba(46, 204, 113, 0.5);">
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div
+                    style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; opacity: 0.8;">
+                    <span id="tension-label">鱼线张力 / TENSION</span>
+                    <span id="tension-val">0%</span>
+                </div>
+                <div
+                    style="width: 100%; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
+                    <div id="tension-fill"
+                        style="width: 0%; height: 100%; background: #e74c3c; box-shadow: 0 0 10px #e74c3c; transition: width 0.1s;">
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top: 15px; text-align: center; font-size: 12px; color: #e74c3c; animation: pulse 1s infinite;"
+                id="tension-warning">⚠ 注意鱼线，防止崩断</div>
+        </div>
+
+        <!-- INDEPENDENT REEL BUTTON (Right Side) -->
+        <button id="reel-btn"
+            style="display: none; position: absolute; right: 10%; top: 50%; transform: translateY(-50%); width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, #e74c3c, #c0392b); border: 8px solid rgba(255,255,255,0.4); color: white; font-size: 32px; font-weight: bold; cursor: pointer; z-index: 2000; box-shadow: 0 15px 40px rgba(231, 76, 60, 0.5); transition: all 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275); flex-direction: column; justify-content: center; align-items: center; gap: 10px;">
+            <div style="font-size: 40px;">🔥</div>
+            <div>快速点击<br>进行收杆</div>
+        </button>
+
+        <div id="ui-layer">
+            <!-- TOP BAR -->
+            <div
+                style="position: absolute; top: 30px; left: 30px; right: 30px; display: flex; justify-content: space-between; align-items: center;">
+                <div class="fishing-hud" style="position: static; transform: none; margin: 0;">
+                    <span style="font-size: 18px; opacity: 0.7; color: white;">海面资产:</span>
+                    <span style="display: flex; align-items: center; gap: 8px; margin-left:10px">
+                        <span>💰</span>
+                        <span id="money-display" style="font-weight: 700;">0</span>
+                    </span>
+                </div>
+                <a href="{% url 'index' %}" class="exit-btn"
+                    style="position: static; text-decoration: none; display: flex; align-items: center; justify-content: center;">返回码头</a>
+            </div>
+
+            <!-- EQUIPMENT (Bottom Left) -->
+            <div class="equipment-tray">
+                <div class="tray-label">钓具箱 / Tackle Box</div>
+                <div id="bait-selector">
+                    <!-- JS Loaded -->
+                </div>
+            </div>
+
+            <!-- MAIN ACTION HUB (Bottom Center) -->
+            <div class="action-hub">
+                <!-- Power Bar Integrated here -->
+                <div class="power-bar-wrapper" id="power-bar"
+                    style="position: static; transform: none; margin-bottom: 15px; width: 300px;">
+                    <div id="power-fill"></div>
+                </div>
+
+                <div style="position: relative;">
+                    <button id="cast-btn">抛竿垂钓</button>
+                </div>
+
+                <div class="hint-capsule" id="fishing-hint" style="margin-top: 5px;">
+                    ✨ 选择优质鱼饵，海面下藏着惊喜或漂流瓶。🍃
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .shake-container {
+            transition: transform 0.05s;
+        }
+
+        .reeling-shake {
+            animation: franticShake 0.1s infinite;
+        }
+
+        @keyframes franticShake {
+            0% {
+                transform: translate(2px, 1px) rotate(0deg);
+            }
+
+            10% {
+                transform: translate(-1px, -2px) rotate(-1deg);
+            }
+
+            20% {
+                transform: translate(-3px, 0px) rotate(1deg);
+            }
+
+            30% {
+                transform: translate(3px, 2px) rotate(0deg);
+            }
+
+            40% {
+                transform: translate(1px, -1px) rotate(1deg);
+            }
+
+            50% {
+                transform: translate(-1px, 2px) rotate(-1deg);
+            }
+
+            60% {
+                transform: translate(-3px, 1px) rotate(0deg);
+            }
+
+            70% {
+                transform: translate(3px, 1px) rotate(-1deg);
+            }
+
+            80% {
+                transform: translate(-1px, -1px) rotate(1deg);
+            }
+
+            90% {
+                transform: translate(1px, 2px) rotate(0deg);
+            }
+
+            100% {
+                transform: translate(1px, -2px) rotate(-1deg);
+            }
+        }
+    </style>
+
+    <!-- Modals are injected via JS -->
+    <script src="{% static 'game/js/utils.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/audio-control.js' %}?v={% now 'U' %}"></script>
+    <script src="{% static 'game/js/fishing.js' %}?v={% now 'U' %}"></script>
+</body>
+
+</html>
